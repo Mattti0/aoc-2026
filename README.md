@@ -162,6 +162,9 @@ python day01/solution.py
 scaffolds. The example tests activate when `EXAMPLE_PART_1` and `EXAMPLE_PART_2`
 are filled with the expected answers.
 
+GitHub Actions runs the Python test suite separately in `.github/workflows/tests.yml`
+before the Pages deployment workflow renders the site.
+
 ## Starting a new day
 
 1. Create the scaffold and fetch Part 1 plus the personal input with
