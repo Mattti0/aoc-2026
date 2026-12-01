@@ -47,6 +47,10 @@ TASK_FILES = {
 > Update `day{day:02d}/test_solution.py` with the expected Part {part} example
 > answer in `EXAMPLE_PART_{part}`. Add edge-case tests where useful.
 >
+> Include at least one synthetic example test with a known expected answer, because
+> `example.txt` may be unavailable in CI due to Advent of Code redistribution
+> restrictions.
+>
 > Run `python -m pytest day{day:02d} -q`. Do not implement the active part's
 > solver yet.
 """,
