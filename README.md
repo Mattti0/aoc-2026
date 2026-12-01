@@ -226,6 +226,8 @@ model-selection checklist.
 
 ## Learning site
 
+Published site: https://mattti0.github.io/aoc-2026/
+
 The `docs/` directory contains a Quarto website. It publishes a public,
 explanation-focused learning site to GitHub Pages.
 
