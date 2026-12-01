@@ -1,0 +1,58 @@
+[tools]
+python = "3.13"
+uv = "latest"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+
+[tasks.install]
+description = "Install the project and development dependencies"
+alias = "i"
+run = "uv pip install -e '.[dev]'"
+
+[tasks.test]
+description = "Run the full test suite"
+run = "python -m pytest -q"
+
+[tasks."test:scripts"]
+description = "Run tests for the shared AoC helper"
+run = "python -m pytest scripts/test_aoc.py -q"
+
+[tasks."test:day"]
+description = "Run tests for one day, for example: mise run test:day 1"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'day_dir="day$(printf "%02d" "${usage_day?}")"; python -m pytest "$day_dir" -q'
+
+[tasks.check]
+description = "Compile Python files and run the full test suite"
+run = "python -m compileall -q scripts day* && python -m pytest -q"
+
+[tasks."aoc:day"]
+description = "Initialize a day and fetch Part 1 plus the personal input"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'python scripts/aoc.py day "${usage_day?}"'
+
+[tasks."aoc:puzzle"]
+description = "Refresh the active Part 1 puzzle statement and example"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'python scripts/aoc.py puzzle "${usage_day?}"'
+
+[tasks."aoc:part2"]
+description = "Append unlocked Part 2 details to puzzle.md"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'python scripts/aoc.py part2 "${usage_day?}"'
+
+[tasks."aoc:fetch"]
+description = "Fetch only a day's personal input"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'python scripts/aoc.py fetch "${usage_day?}"'
+
+[tasks."aoc:tasks"]
+description = "Generate agent task prompts for a day"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'python scripts/aoc.py tasks "${usage_day?}"'
+
+[tasks.solve]
+description = "Run a day's solution with its personal input"
+usage = 'arg "<day>" help="Day number from 1 to 25"'
+run = 'day_dir="day$(printf "%02d" "${usage_day?}")"; python "$day_dir/solution.py"'

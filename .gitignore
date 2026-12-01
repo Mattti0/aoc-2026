@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Personal Advent of Code inputs, credentials, and generated task prompts
+day*/input.txt
+day*/tasks/
+.env
+.env.*
+!.env.example
+
+# Advent of Code puzzle text and examples are copyrighted and must not be
+# redistributed. Keep them local only.
+day*/puzzle.md
+day*/example.txt
+
+# Local Mise overrides
+mise.local.toml
+.mise.local.toml
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
