@@ -16,6 +16,13 @@ templates for future days.
 │   └── aoc.py         # Day scaffolding, input fetching, and task generation
 ├── templates/
 │   └── day/           # Templates for new days
+├── docs/
+│   ├── _quarto.yml    # Quarto website configuration
+│   ├── index.qmd      # Learning site home page
+│   └── day01.qmd      # Day 1 learning page
+├── .github/
+│   └── workflows/
+│       └── pages.yml  # GitHub Pages deployment
 └── day01/
     ├── __init__.py
     ├── puzzle.md      # Day's puzzle statement
@@ -216,3 +223,27 @@ The mapping is:
 Use `/models` in the TUI for a one-off session change, or `--model` with
 `opencode run` for a single CLI run. See `WORKFLOW.md` for CLI examples and the
 model-selection checklist.
+
+## Learning site
+
+The `docs/` directory contains a Quarto website. It publishes a public,
+explanation-focused learning site to GitHub Pages.
+
+Generate or update a daily page with:
+
+```text
+/aoc-quarto 01
+```
+
+Build locally after installing Quarto:
+
+```bash
+quarto render docs
+```
+
+The GitHub Pages workflow is in `.github/workflows/pages.yml`. It renders
+`docs/` and deploys the generated `_site` directory.
+
+Do not include Advent of Code puzzle text, examples, or personal input in the
+published site. The site should link to the official puzzle and use original
+explanations with generic examples.

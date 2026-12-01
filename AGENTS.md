@@ -73,6 +73,8 @@ While solving together:
 - Test the helper script: `python -m pytest scripts/test_aoc.py -q`
 - OpenCode phase commands are defined in `.opencode/commands/`; the model map and
   CLI guidance are in `WORKFLOW.md`.
+- Generate a daily learning page with `/aoc-quarto XX`. Keep AoC puzzle text and
+  inputs out of the published site.
 
 ## Testing and execution
 

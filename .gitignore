@@ -28,6 +28,10 @@ day*/example.txt
 mise.local.toml
 .mise.local.toml
 
+# Quarto build output
+docs/_site/
+.quarto/
+
 # Editors and operating systems
 .idea/
 .vscode/

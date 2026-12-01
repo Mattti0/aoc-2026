@@ -159,6 +159,7 @@ Use a zero-padded day number, for example `01`.
 /aoc-part1 01
 /aoc-part2 01
 /aoc-review 01
+/aoc-quarto 01
 ```
 
 Run `mise run aoc:part2 1` after submitting Part 1 and before `/aoc-part2 01`.

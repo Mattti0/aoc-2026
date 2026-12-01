@@ -1,0 +1,24 @@
+# Advent of Code 2026 Learning Notes
+
+This site documents my own solutions, reasoning, and lessons learned while
+practicing agentic workflows. It does not reproduce Advent of Code puzzle text
+or personal inputs.
+
+Each day page includes:
+
+- A short problem summary in my own words
+- The approach and algorithm
+- A code walkthrough
+- Complexity analysis
+- Edge cases and tests
+- Reflection on the agent workflow
+
+## Days
+
+- [Day 1: Most and Least Common IDs](day01.qmd)
+
+## Workflow
+
+The repository uses `scripts/aoc.py` for day scaffolding, input fetching, and
+task generation. The OpenCode slash commands in `.opencode/commands/` encode
+the recommended model and agent choices for each phase.

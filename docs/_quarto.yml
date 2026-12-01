@@ -1,0 +1,21 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Advent of Code 2026 Learning Notes"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: day01.qmd
+        text: Day 1
+  sidebar:
+    - title: "Days"
+      contents:
+        - day01.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true
