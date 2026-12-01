@@ -26,7 +26,8 @@ The page must include:
 - Complexity analysis
 - Edge cases and tests
 - A "Context and setup learned" section covering repository workflow, tooling,
-  terminal habits, and agentic practices used that day
+  terminal habits, agentic practices, and documentation/static-site setup used
+  that day
 - Reflection on implementation and review choices
 
 Use `{python}` code blocks with `#| eval: false` for runnable-looking examples.

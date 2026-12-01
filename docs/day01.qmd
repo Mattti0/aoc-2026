@@ -94,6 +94,9 @@ This day was also a jump-start into the repository and the agentic workflow:
   cases were written before the solver.
 - **Tooling and setup** took real effort, especially making the workflow
   repeatable across terminal sessions.
+- **Quarto and static site generation** were also new: turning a Markdown page
+  with code blocks into a published learning site and deploying it through
+  GitHub Actions.
 
 For a small puzzle, the split-task workflow can feel like overkill. It still
 helped make assumptions and ambiguities visible before implementation.
