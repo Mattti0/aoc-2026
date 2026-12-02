@@ -10,10 +10,13 @@ website:
         text: Home
       - href: day01.qmd
         text: Day 1
+      - href: day02.qmd
+        text: Day 2
   sidebar:
     - title: "Days"
       contents:
         - day01.qmd
+        - day02.qmd
 
 format:
   html:

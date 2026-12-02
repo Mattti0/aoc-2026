@@ -1,0 +1,111 @@
+# Day 2: Repeating Waypoint Program
+
+## Summary
+
+A robot moves through a repeating six-color cycle. Part 1 follows the program as
+written and sums the forward distance to each requested color. Part 2 may
+rearrange the same instructions, always choosing the remaining color that gives
+the longest next move.
+
+## Approach
+
+Each color has an index in the cycle. For a current position and a target color:
+
+```python
+distance = (target - current) % 6 or 6
+```
+
+The `or 6` matters when the target equals the current color: the robot must make
+one full cycle to reach the next occurrence.
+
+Part 1 walks through the parsed instructions in order. Part 2 counts the
+remaining colors and repeatedly selects the color with the greatest
+`step_distance(current, color)`.
+
+## Code walkthrough
+
+```{python}
+#| eval: false
+from collections import Counter
+
+COLORS = "roygbv"
+
+
+def step_distance(current: int, target: int) -> int:
+    return (target - current) % len(COLORS) or len(COLORS)
+
+
+def solve_part1(instructions: list[str]) -> int:
+    current = 0
+    total = 0
+    for color in instructions:
+        target = COLORS.index(color)
+        total += step_distance(current, target)
+        current = target
+    return total
+
+
+def solve_part2(instructions: list[str]) -> int:
+    remaining = Counter(COLORS.index(color) for color in instructions)
+    current = 0
+    total = 0
+    while remaining:
+        target = max(remaining, key=lambda color: step_distance(current, color))
+        total += step_distance(current, target)
+        current = target
+        remaining[target] -= 1
+        if remaining[target] == 0:
+            del remaining[target]
+    return total
+```
+
+The shared pieces are parsing and `step_distance`. Part 2 changes only how the
+next target is chosen.
+
+## Complexity
+
+- Time: `O(n)` for `n` instructions.
+- Space: `O(n)` peak while parsing; the Part 2 counter itself holds at most six
+  colors.
+- Each greedy choice checks at most six candidates.
+
+## Edge cases and tests
+
+- Empty programs return zero.
+- Repeated instructions require a full cycle when the color is unchanged.
+- Part 2 depends on color counts, not their original order.
+- Blank lines and surrounding whitespace are ignored.
+- Multi-line programs are concatenated.
+- Unknown or uppercase colors raise `ValueError`.
+- Synthetic tests keep CI covered without committing puzzle example text.
+
+## Context and setup learned
+
+- **Mise** kept the runtime and test commands repeatable through tasks such as
+  `mise run test:day 2`.
+- **Submitting to Advent of Code** added a separate verification step after local
+  tests passed. Submission was done with a small local script that kept the
+  session cookie private.
+- **Reviewer tuning:** the read-only reviewer initially could not find Mise or
+  Python because its non-interactive shell did not load `.bashrc`. The reviewer
+  now prefers the project-local `./.venv/bin/pytest` path and documents the Mise
+  fallback.
+- **Agentic loop:** for this kind of exercise, a tight loop of analysis, tests,
+  implementation, and review is useful. The reviewer should stay in that loop,
+  but future versions should require less prompting input as the workflow
+  becomes more predictable.
+
+## Reflection
+
+Part 1 and Part 2 share almost all logic; the main change is selection order.
+That made the implementation small and kept the behavioral difference explicit.
+
+The synthetic Part 2 test was derived by hand and verified independently before
+coding. This avoided depending on the official example file in CI while still
+proving the greedy rule.
+
+The reviewer feedback was useful, but the environment issue showed that agent
+instructions should account for non-interactive shells explicitly. Future
+reviewer prompts should be more self-sufficient and ask for less manual input.
+
+Official puzzle: https://adventofcode.com/2026/day/2

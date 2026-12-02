@@ -16,6 +16,7 @@ Each day page includes:
 ## Days
 
 - [Day 1: Most and Least Common IDs](day01.qmd)
+- [Day 2: Repeating Waypoint Program](day02.qmd)
 
 ## Workflow
 
