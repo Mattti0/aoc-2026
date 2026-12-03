@@ -8,6 +8,8 @@ website:
     left:
       - href: index.qmd
         text: Home
+      - href: architecture.qmd
+        text: Architecture
       - href: day01.qmd
         text: Day 1
       - href: day02.qmd
@@ -15,6 +17,9 @@ website:
       - href: day03.qmd
         text: Day 3
   sidebar:
+    - title: "Overview"
+      contents:
+        - architecture.qmd
     - title: "Days"
       contents:
         - day01.qmd

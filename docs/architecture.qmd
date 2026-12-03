@@ -1,0 +1,192 @@
+# How the Agentic Workflow Is Built
+
+This repository is more than a collection of solutions. It is a small pipeline
+that turns a daily puzzle into tested code and a public learning note while
+keeping puzzle text, personal inputs, and final answers out of the published
+site.
+
+The design has one main constraint: the agent may move quickly, but every
+important claim should be reproducible from files in the repository.
+
+## Design goals
+
+- Derive solutions from the local puzzle statement and tests, not from web
+  searches or copied code.
+- Keep personal inputs and Advent of Code content out of Git and the public site.
+- Make each phase small enough to review: analyze, plan, test, implement,
+  review, publish.
+- Keep calculation code pure so it can be tested without file handling.
+- Leave submission, Git operations, and ambiguous decisions to the human.
+
+## Layers
+
+| Layer | Main files | Responsibility |
+| --- | --- | --- |
+| Contracts | `AGENTS.md`, `WORKFLOW.md` | Rules, phase order, review checklist, and anti-patterns |
+| Scaffolding | `templates/day/`, `scripts/aoc.py` | Create a day, fetch content, generate phase prompts |
+| Execution | `mise.toml`, `pyproject.toml` | Pin Python, create `.venv`, run tests and helper tasks |
+| Agent interface | `opencode.jsonc`, `.opencode/commands/`, `.opencode/agents/` | Map phases to agents, models, and permissions |
+| Verification | `dayXX/test_solution.py`, `.github/workflows/tests.yml` | Prove example and edge-case behaviour |
+| Publishing | `docs/`, `.github/workflows/pages.yml` | Render original explanations as a Quarto site |
+
+Each layer has a narrow job. For example, `scripts/aoc.py` fetches and writes
+files, but it does not solve puzzles. The day's `solution.py` solves puzzles, but
+it does not read the input file outside `main()`.
+
+## End-to-end flow
+
+```{mermaid}
+flowchart LR
+    A[aoc.py day XX] --> B[puzzle.md + example.txt + input.txt]
+    B --> C[Analyze]
+    C --> D[Plan]
+    D --> E[Tests first]
+    E --> F[Implement Part 1]
+    F --> G[Submit Part 1]
+    G --> H[aoc.py part2 XX]
+    H --> I[Tests and implement Part 2]
+    I --> J[Independent review]
+    J --> K[Run personal input]
+    K --> L[Submit Part 2]
+    L --> M[Quarto learning page]
+```
+
+The important detail is the loop, not the straight line. A failing test sends the
+work back to implementation. A review finding sends it back to tests or code. A
+confusing puzzle rule sends it back to the human before any code is written.
+
+## Daily lifecycle
+
+1. `mise run aoc:day XX` creates the scaffold from `templates/day/` and fetches
+   Part 1 plus the personal input.
+2. The active part is analyzed without code. Ambiguities and edge cases are
+   written down before an algorithm is chosen.
+3. A small-function plan defines parsing, pure calculation, complexity, and test
+   cases.
+4. Tests are added first. The example answer is filled only when it is known from
+   the statement. A synthetic test with a known answer keeps CI independent of
+   the ignored example file.
+5. The active solver is implemented. Part 1 and Part 2 are separate stages.
+6. `mise run aoc:part2 XX` appends the unlocked Part 2 statement and preserves the
+   Part 1 example.
+7. An independent reviewer inspects the code and runs only local tests.
+8. The personal input is run last. Its output is a candidate answer until the
+   human submits it.
+9. A Quarto page records the approach, tests, complexity, and workflow lessons
+   without copying puzzle content.
+
+## Phase-to-agent mapping
+
+The slash commands are the runtime source of truth because their front matter
+selects the agent and model. `WORKFLOW.md` explains the reasoning behind the
+mapping.
+
+| Phase | Command | Agent | Purpose |
+| --- | --- | --- | --- |
+| Analyze | `/aoc-analyze XX` | `plan` | Fast comprehension and edge-case discovery |
+| Plan | `/aoc-plan XX` | `plan` | Deeper algorithm and trade-off reasoning |
+| Tests | `/aoc-tests XX` | `build` | Executable specification before implementation |
+| Part 1 | `/aoc-part1 XX` | `build` | Implement only `solve_part1` |
+| Part 2 | `/aoc-part2 XX` | `build` | Extend the solution without breaking Part 1 |
+| Review | `/aoc-review XX` | `reviewer` | Read-only critique with local test access |
+| Publish | `/aoc-quarto XX` | `build` | Original learning page for the site |
+
+`opencode.jsonc` provides the default agent and model for ordinary work. The
+commands override that default for each phase, so changing a model does not
+require rewriting the repository rules.
+
+## Isolation and safety boundaries
+
+The workflow deliberately separates what an agent may read, change, and publish.
+
+- `dayXX/input.txt`, `dayXX/puzzle.md`, and `dayXX/example.txt` are ignored by
+  Git. Puzzle text and examples are copyrighted and must not be redistributed.
+- Generated task prompts under `dayXX/tasks/` are ignored because they are
+  reproducible from `scripts/aoc.py`.
+- `.env` holds the Advent of Code session cookie. It is ignored, never printed,
+  and never passed to the publishing step.
+- The reviewer agent cannot edit files or browse the web. It may run only the
+  local test commands listed in its permission block.
+- CI runs the Python suite without puzzle files. Synthetic tests therefore carry
+  the correctness signal there, while example tests skip when the local files
+  are absent.
+- `docs/` contains only original explanations, generic examples, and links to
+  the official puzzle.
+
+This is why the architecture uses two separate GitHub Actions workflows. Tests
+verify code on every push and pull request. Pages renders and deploys only the
+public documentation, so a documentation change cannot silently alter solution
+behaviour.
+
+## Test architecture
+
+The day scaffold encourages a narrow public surface:
+
+```{python}
+#| eval: false
+def parse_input(raw: str) -> list[str]:
+    ...
+
+def solve_part1(data: list[str]) -> int:
+    ...
+
+def solve_part2(data: list[str]) -> int:
+    ...
+```
+
+- `parse_input` handles raw text.
+- `parse_grid` or similar helpers validate structure and raise `ValueError` for
+  malformed data.
+- Solvers receive already-parsed data and return a value.
+- `main()` alone reads the personal input file.
+
+Tests fall into three groups:
+
+1. Parser tests for line handling and whitespace.
+2. Example tests that activate only when the local example file exists.
+3. Synthetic tests with hand-checked answers that always run.
+
+The synthetic tests are the part that survives CI and makes the public repository
+self-verifying without redistributing Advent of Code content.
+
+## Publishing pipeline
+
+`docs/` is a Quarto website. Each day page follows the same structure: summary,
+approach, code walkthrough, complexity, tests, context, and reflection. Python
+examples use `#| eval: false` so the page can show runnable-looking code without
+executing the solution during rendering.
+
+The Pages workflow installs Python and Jupyter, renders `docs/`, and deploys
+`docs/_site`. It does not fetch puzzle input and does not submit answers. The
+public site is a learning artifact, not a solver service.
+
+## Human checkpoints
+
+Automation is useful only where verification is strong. The workflow keeps four
+human checkpoints:
+
+- **Ambiguity:** confirm the interpretation before implementation.
+- **Expected answers:** verify example values independently of the solver.
+- **Submission:** the human decides when a candidate answer is ready.
+- **Git and publication:** commits, pushes, and public content require an explicit
+  request.
+
+These checkpoints are the boundary between an agent that is productive and an
+agent that is merely fast.
+
+## Why this structure works
+
+- The contracts are written down, so a new session does not depend on hidden
+  context from an earlier chat.
+- The scaffold makes every day look the same, which reduces prompt size and
+  review effort.
+- Pure solvers and synthetic tests make verification cheap and repeatable.
+- Phase-specific models keep cost and reasoning depth proportional to the task.
+- Read-only review reduces the chance that the reviewer simply agrees with the
+  implementer.
+- The public site documents the process without leaking restricted content.
+
+The remaining trade-off is coordination overhead. For a small puzzle, the
+contracts and commands are more elaborate than the solution itself. The benefit
+appears when the same loop is reused across many days and when the work must be
+understandable later without the original conversation.

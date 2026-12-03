@@ -24,3 +24,7 @@ Each day page includes:
 The repository uses `scripts/aoc.py` for day scaffolding, input fetching, and
 task generation. The OpenCode slash commands in `.opencode/commands/` encode
 the recommended model and agent choices for each phase.
+
+See [How the Agentic Workflow Is Built](architecture.qmd) for the full
+architecture: repository layers, phase flow, agent permissions, test strategy,
+and publishing pipeline.
