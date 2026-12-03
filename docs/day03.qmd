@@ -1,0 +1,108 @@
+# Day 3: Counting Squares from Tree Corners
+
+## Summary
+
+Part 1 counts axis-aligned squares whose four corner cells contain trees.
+Part 2 generalizes the same idea to squares at any rotation. The map is a
+rectangular grid, and only the corner cells matter; interior cells may be trees
+or ground.
+
+## Approach
+
+### Part 1: axis-aligned squares
+
+For each tree treated as a top-left corner, try every side length that fits in
+the remaining rows and columns. Count the square when the top-right,
+bottom-left, and bottom-right corners are also trees.
+
+Each square has one top-left corner and one side length, so this enumeration
+counts it exactly once.
+
+### Part 2: squares at any rotation
+
+A square is determined by either of its diagonals. For every pair of trees,
+treat the pair as a diagonal and compute the two complementary corners. If both
+computed corners are integer grid points containing trees, the diagonal belongs
+to a square.
+
+Every square has two diagonals, so the valid-diagonal count is divided by two.
+
+## Code walkthrough
+
+```{python}
+#| eval: false
+def square_complement(first, opposite):
+    row1, col1 = first
+    row2, col2 = opposite
+    row_delta = row2 - row1
+    col_delta = col2 - col1
+
+    # The other corners must land on integer grid coordinates.
+    if (row_delta - col_delta) % 2:
+        return None
+
+    corner1 = (
+        (row1 + row2 - col_delta) // 2,
+        (col1 + col2 + row_delta) // 2,
+    )
+    corner2 = (
+        (row1 + row2 + col_delta) // 2,
+        (col1 + col2 - row_delta) // 2,
+    )
+    return corner1, corner2
+```
+
+The parity check is important: not every pair of grid points can be a diagonal
+of a square whose other corners are also grid points.
+
+Part 2 then checks each tree pair, validates the complementary corners against
+a set of tree coordinates, and halves the result.
+
+## Complexity
+
+Let `H` and `W` be the grid dimensions and `T` the number of trees.
+
+- Part 1: `O(H × W × min(H, W))` time in the worst case.
+- Part 2: `O(T²)` time and `O(T)` extra space.
+- The Part 2 tree set makes corner membership checks constant-time.
+
+The pair-based Part 2 approach is simple and exact, but it can become expensive
+on very dense maps. A future optimization could group tree pairs by diagonal
+properties, but that is unnecessary unless input size demands it.
+
+## Edge cases and tests
+
+- Empty maps and one-dimensional maps contain no squares.
+- Dense grids count overlapping squares of different sizes.
+- Rotated diamonds and non-45° rotations are included.
+- Axis-aligned and rotated squares can coexist in one map.
+- Interior trees do not affect whether a square counts.
+- Ragged rows and invalid cell characters raise `ValueError`.
+- Synthetic tests keep CI independent of puzzle example files.
+
+## Context and setup learned
+
+- **Commuting workflow:** I solved Day 3 while commuting, and the agents required
+  very little attention. The established Mise tasks, test-first structure, and
+  OpenCode commands were mature enough to support a low-supervision session.
+- **Agent autonomy:** The agents could carry the puzzle from analysis through
+  implementation and submission without much intervention. This is a useful
+  milestone for the agentic workflow experiment.
+- **Mise and submission:** Mise kept initialization and test runs consistent,
+  while the submission step remained a separate, explicit action.
+- **Review loop:** The reviewer loop is still useful, but it can be lighter when
+  the workflow is working well. The goal is fewer manual inputs without losing
+  verification.
+
+## Reflection
+
+The main algorithmic leap was recognizing that a square can be represented by
+a diagonal and reconstructed from it. That turned an open-ended geometry
+problem into a finite pair check.
+
+The commuting setup showed that the repository and agents can now support
+low-attention work. The next challenge is not making agents more autonomous,
+but deciding where human checkpoints still matter: ambiguous rules, final
+answer verification, and submission.
+
+Official puzzle: https://adventofcode.com/2026/day/3

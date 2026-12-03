@@ -252,3 +252,9 @@ The GitHub Pages workflow is in `.github/workflows/pages.yml`. It renders
 Do not include Advent of Code puzzle text, examples, or personal input in the
 published site. The site should link to the official puzzle and use original
 explanations with generic examples.
+
+## License
+
+Original code and documentation are licensed under the MIT License. Advent of
+Code puzzle text, examples, and personal inputs are not included and are not
+covered by that license.
