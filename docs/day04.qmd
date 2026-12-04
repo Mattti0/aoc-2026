@@ -1,0 +1,179 @@
+# Day 4: Repeating Barcode Instructions
+
+## Summary
+
+Each barcode is a short string over six colors, with `?` marking an unreadable
+position. A printer receives an instruction sequence, repeats it, and cuts the
+output to the required length. The task is to find the shortest instruction
+sequence that matches every known color.
+
+Part 1 treats every input line as a separate barcode and sums the minimum lengths.
+Part 2 first joins all lines into one long barcode, then asks for one minimum
+length. This page emphasizes how the agent workflow handled that change.
+
+## Approach
+
+### The shared period check
+
+For a candidate instruction length `k`, output position `i` is produced by
+instruction `i mod k`. Two positions that share a residue must therefore have the
+same color.
+
+The check is:
+
+1. Try `k = 1, 2, …, length`.
+2. Group known positions by `i mod k`.
+3. Reject `k` if one group contains two different known colors.
+4. Return the first `k` that has no conflict.
+
+A group containing only `?` is free, so it does not block a candidate. The length
+itself is always valid because every position then has its own residue.
+
+Validity is not monotonic, so binary search is unsafe. A shorter period can work
+while a longer one fails, and the search must proceed in increasing order.
+
+### Part 2: join first, then reuse
+
+Part 2 does not need a second algorithm. It changes the input shape:
+
+- remove newlines and surrounding whitespace;
+- concatenate the remaining characters;
+- run the same period check on the single result.
+
+That reuse is deliberate. The printer rule is identical in both parts; only the
+unit being printed changes. Keeping one helper means a fix or edge case discovered
+in Part 1 automatically applies to Part 2.
+
+### How the agent workflow handled it
+
+| Phase | Agent and model | Output |
+| --- | --- | --- |
+| Analyze Part 1 | `plan`, fast model | Summary, ambiguities, edge cases |
+| Tests first | `build`, coding model | Failing tests and expected values |
+| Implement Part 1 | `build`, coding model | `solve_part1` only |
+| Analyze Part 2 | `plan`, fast model | Join rule and reuse plan |
+| Test and implement Part 2 | `build`, coding model | Synthetic tests and `solve_part2` |
+| Validate | local tasks | Day suite and full project suite |
+
+The dedicated OpenCode commands supplied the phase prompts. Running the same
+prompts through `opencode run` made the phases reproducible in a non-interactive
+shell.
+
+The first test-generation pass covered the basic examples but missed two cases
+that the analysis had already identified: a period that does not divide the
+barcode length, and a wildcard between two conflicting known colors. A second,
+narrowly scoped test prompt added those cases before implementation began. That
+comparison between the analysis notes and the generated tests was the most useful
+human checkpoint of the day.
+
+## Code walkthrough
+
+The core helper is shared by both parts:
+
+```{python}
+#| eval: false
+def minimum_instruction_count(barcode):
+    for period in range(1, len(barcode) + 1):
+        assigned = {}
+
+        for index, color in enumerate(barcode):
+            if color == "?":
+                continue
+
+            slot = index % period
+            if slot in assigned and assigned[slot] != color:
+                break
+            assigned[slot] = color
+        else:
+            return period
+
+    return len(barcode)
+```
+
+The `for … else` block is the important control flow: the `else` runs only when
+the inner loop finishes without hitting a conflict.
+
+Part 2 is intentionally small:
+
+```{python}
+#| eval: false
+def solve_part2(lines):
+    barcode = "".join("".join(lines).split())
+    if not barcode:
+        return 0
+
+    validate_characters(barcode)
+    return minimum_instruction_count(barcode)
+```
+
+`split()` removes all whitespace, including newlines and carriage returns, and
+the join restores a single continuous string.
+
+## Complexity
+
+Let `L` be the barcode length.
+
+- The period check is `O(L²)` in the worst case: `L` candidates, each scanning up
+  to `L` positions.
+- Extra space is `O(L)` for the assignment table in the worst case.
+- Part 1 applies the check once per line, so its cost is the sum of the squared
+  line lengths.
+- Part 2 applies it once to the concatenated length.
+
+The worst case is pessimistic because a conflicting candidate usually fails
+early. On the full Part 2 input, the simple implementation completed in roughly
+a tenth of a second.
+
+## Edge cases and tests
+
+- A period need not divide the barcode length.
+- A wildcard cannot hide two different known colors in the same residue group.
+- A fully unknown barcode needs one instruction.
+- A barcode with distinct colors may need its full length.
+- Empty input returns zero.
+- Characters outside the six colors and `?` raise `ValueError`.
+- Joining must remove blank lines, spaces, carriage returns, and newlines.
+- Part 1 and Part 2 both reject malformed characters consistently.
+
+The Part 2 example test remains skipped because the local example file still
+contains the Part 1 example. Synthetic tests provide the always-on coverage, so CI
+does not depend on a restricted puzzle file.
+
+## Context and setup learned
+
+- **Repository workflow:** `mise run aoc:part2 4` appended the unlocked statement
+  and preserved the Part 1 example. That is why Part 2 needed synthetic tests
+  instead of a new local fixture.
+- **Tooling:** Mise supplied Python and the project `.venv`; the day suite ran with
+  `mise run test:day 04`, and the full check with `mise run check`. OpenCode
+  handled the analyze, test, and implementation phases.
+- **Terminal habits:** a non-interactive agent shell did not have `mise` on
+  `PATH`, so the reliable fallback was `./.venv/bin/pytest day04 -q`. The human
+  shell used `bash -ic` when Mise was needed.
+- **Agentic practice:** prompts were split by phase, each implementation prompt
+  named only the function to change, and Part 1 was never rewritten while adding
+  Part 2. Tests were reviewed against the analysis rather than trusted on the
+  first pass.
+- **Documentation setup:** this page is a Quarto document. Python examples use
+  `#| eval: false`, so they display as readable code without running during the
+  site build. The page is linked from the navbar, sidebar, and home page.
+- **Privacy boundary:** puzzle text, personal input, session credentials, and
+  final answers stay out of the published site. The page links to the official
+  puzzle instead.
+
+## Reflection
+
+The implementation choice that mattered most was reusing the period helper
+instead of duplicating Part 1 logic. The input join is a parsing concern, not a
+new printer rule, so keeping the calculation in one place made the Part 2 change
+small and easy to review.
+
+The workflow lesson was similar: the first generated test set was reasonable but
+incomplete. Comparing it with the earlier analysis caught the gap before code was
+written. This is a stronger pattern than asking an agent to “add tests” and
+accepting the result uncritically.
+
+Submission remained a separate human decision. The agent could validate the
+candidate answer, but the final answer was not sent until explicitly requested.
+
+Official puzzle: https://adventofcode.com/2026/day/4

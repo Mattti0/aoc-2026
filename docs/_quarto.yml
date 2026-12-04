@@ -16,6 +16,8 @@ website:
         text: Day 2
       - href: day03.qmd
         text: Day 3
+      - href: day04.qmd
+        text: Day 4
   sidebar:
     - title: "Overview"
       contents:
@@ -25,6 +27,7 @@ website:
         - day01.qmd
         - day02.qmd
         - day03.qmd
+        - day04.qmd
 
 format:
   html:
