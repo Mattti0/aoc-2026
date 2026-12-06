@@ -1,0 +1,244 @@
+# Day 6: Obscured Airfield
+
+## Summary
+
+The input describes an undirected graph whose nodes are lights and whose edges
+are wires. The graph is a square grid in disguise: the IDs are scrambled, so the
+geometry has to be recovered from the connections.
+
+Part 1 asks for the ID of the light in the middle of the grid. Part 2 supplies
+three anchored lights, allowing the grid to be rotated, flipped, and translated
+into its correct orientation; the answer is the final coordinate of one
+requested light.
+
+## Approach
+
+### Parsing the wire graph
+
+Each line names one light and a comma-separated list of its neighbours. The
+parser builds a symmetric adjacency map and adds nodes that appear only as
+neighbours. Duplicate and reversed connections collapse into one edge because
+each adjacency list is a set. Self-loops and malformed lines are rejected.
+
+### Part 1: the unique graph centre
+
+For an odd `N × N` grid, the middle cell has the smallest eccentricity: its
+greatest shortest-path distance to any other node is smaller than every other
+node's. The implementation runs a breadth-first search from every node, then
+requires exactly one node with the minimum eccentricity.
+
+Before searching, it checks that:
+
+- the node count is a perfect square;
+- the side length is odd;
+- the graph is connected.
+
+An even-sized grid has several equally central nodes, so it is rejected rather
+than returning an arbitrary one.
+
+```{python}
+#| eval: false
+def find_middle_light(graph):
+    side = isqrt(len(graph))
+    if side * side != len(graph):
+        raise ValueError("not a square grid")
+    if side % 2 == 0:
+        raise ValueError("no unique centre")
+
+    eccentricities = {}
+    for start in graph:
+        distances = bfs_distances(graph, start)
+        if len(distances) != len(graph):
+            raise ValueError("disconnected")
+        eccentricities[start] = max(distances.values())
+
+    smallest = min(eccentricities.values())
+    centres = [n for n, e in eccentricities.items() if e == smallest]
+    if len(centres) != 1:
+        raise ValueError("centre is not unique")
+    return centres[0]
+```
+
+### Part 2: recover the geometric layout
+
+The graph is unlabelled, but its corners are recognisable by degree: in a grid
+larger than one cell, a corner has exactly two neighbours. The reconstruction
+uses two corners:
+
+1. Pick any degree-2 corner `c`.
+2. Find a second corner `d` at graph distance `N - 1` from `c`. This is one of
+   the two corners adjacent to `c` along a grid axis.
+3. Run BFS from both corners. If `c` is at `(0, 0)` and `d` is at `(N - 1, 0)`,
+   then for any node `v`:
+
+   ```text
+   row(v) = (dist(c, v) - dist(d, v) + N - 1) / 2
+   col(v) = dist(c, v) - row(v)
+   ```
+
+The result is a complete integer layout, but it may be rotated or reflected
+relative to the "true" orientation. That is acceptable: Part 2 is explicitly
+about choosing the right symmetry later.
+
+The layout is then validated rather than trusted. Every graph edge must connect
+cells whose coordinates differ by exactly one in one axis and zero in the other.
+This catches connected graphs that happen to have the right node count and
+corner degrees but are not grids.
+
+```{python}
+#| eval: false
+def build_grid(graph):
+    side = isqrt(len(graph))
+    corner = min(n for n, ns in graph.items() if len(ns) == 2)
+
+    from_corner = bfs_distances(graph, corner)
+    adjacent = min(
+        n for n, distance in from_corner.items()
+        if distance == side - 1 and len(graph[n]) == 2
+    )
+    from_adjacent = bfs_distances(graph, adjacent)
+
+    layout = {}
+    for node in graph:
+        numerator = from_corner[node] - from_adjacent[node] + side - 1
+        row = numerator // 2
+        layout[node] = (row, from_corner[node] - row)
+
+    validate_is_grid(graph, layout, side)
+    return layout
+```
+
+### Part 2: orient with the anchors
+
+A square grid has eight symmetries: four rotations and four reflections. For
+each symmetry, the position of one anchor determines the translation. The
+implementation keeps the symmetry that reproduces all supplied anchors, requires
+that exactly one symmetry matches, and then applies it to the requested light.
+
+```{python}
+#| eval: false
+def orient_grid(layout, anchors):
+    matches = []
+    for transform in GRID_TRANSFORMS:
+        anchor = min(anchors)
+        x, y = apply_transform(transform, layout[anchor])
+        offset = (anchors[anchor][0] - x, anchors[anchor][1] - y)
+
+        if all(place(transform, offset, layout[n]) == anchors[n]
+               for n in anchors):
+            matches.append((transform, offset))
+
+    if len(matches) != 1:
+        raise ValueError("anchors do not determine a unique orientation")
+
+    transform, offset = matches[0]
+    return {n: place(transform, offset, p) for n, p in layout.items()}
+```
+
+## Code walkthrough
+
+The two solvers stay small because the graph work is factored into pure helpers:
+
+```{python}
+#| eval: false
+def solve_part1(data):
+    return find_middle_light(parse_graph(data))
+
+
+def solve_part2(data, anchors=None, target=PART2_TARGET):
+    layout = build_grid(parse_graph(data))
+    placed = orient_grid(layout, PART2_ANCHORS if anchors is None else anchors)
+    return placed[target]
+```
+
+`parse_graph`, `build_grid`, and `orient_grid` do no file handling, so the same
+functions can be tested with tiny synthetic grids and with the full personal
+input. `main()` is the only place that reads `input.txt`.
+
+The orientation search is independent of how the layout was reconstructed. Any
+rotation or reflection of the reconstructed grid is absorbed by the symmetry
+search, which keeps topology and anchoring as separate concerns.
+
+## Complexity
+
+Let `V` be the number of lights and `E` the number of wires. For a full grid,
+`V = N²` and `E = 2N(N - 1)`, so `E = O(V)`.
+
+- **Part 1:** BFS from every node costs `O(V(V + E))`, or `O(N⁴)` for a grid.
+  The eccentricity table uses `O(V)` space.
+- **Part 2:** two BFS traversals plus one edge-validation pass cost
+  `O(V + E)`, which is `O(N²)`. Trying eight symmetries is constant work.
+- The personal input completed in about **1.43s** for Part 1 and **0.008s** for
+  Part 2. Part 1 is deliberately the simpler all-pairs approach; Part 2 already
+  needs a coordinate reconstruction, so it avoids the quadratic BFS sweep.
+- The Day 6 tests run in about **0.07s**.
+
+## Edge cases and tests
+
+Parser tests cover:
+
+- nodes that appear only as neighbours;
+- undirected and duplicate edges;
+- spaces around the dash and commas, CRLF line endings, blank lines, and
+  multi-digit IDs;
+- self-loop rejection and empty input.
+
+Part 1 tests cover:
+
+- the example's stated centre;
+- generated `3 × 3`, `5 × 5`, and `7 × 7` grids with shuffled IDs;
+- duplicate and reversed edges not changing the centre;
+- even-sized grids, non-square node counts, and disconnected graphs being
+  rejected;
+- a single-node graph returning that node.
+
+Part 2 tests cover:
+
+- the example's stated placement of the target light;
+- all eight rotations and reflections;
+- generated grids with known layouts and anchors;
+- inconsistent, incomplete, and unknown anchor lights being rejected;
+- an unknown target light being rejected.
+
+One test fixture was initially wrong: a line containing two neighbours on the
+right-hand side implies an edge to each of them, not only the first. The parser
+was correct, so the expected adjacency was fixed instead of weakening the parser.
+
+## Context and setup learned
+
+- **Workflow:** the day followed the same analyze → test → implement → validate
+  loop. Part 1 was submitted and accepted before Part 2 was fetched, so the
+  second phase could build on a tested parser and graph model.
+- **Test-first design:** the tests defined the seams before the implementation:
+  `parse_graph`, `build_grid`, `orient_grid`, and the two solver wrappers. That
+  made the Part 2 extension a new function rather than a rewrite.
+- **Validation as a feature:** `build_grid` checks that its output really is a
+  grid. This is more than defensive programming; it turns an assumption in the
+  puzzle statement into an executable invariant.
+- **Symmetry vs coordinates:** the reconstructed layout is only defined up to
+  rotation and reflection. Recognising that early avoided trying to guess an
+  absolute orientation during reconstruction.
+- **Timing:** Python execution was small, but Part 1's all-pairs BFS is visibly
+  slower than Part 2's two-pass reconstruction. The simpler Part 1 approach was
+  kept because it is easier to reason about and well within the runtime budget.
+- **Privacy:** the personal input, puzzle text, session credentials, and final
+  answers stay out of the published site. Code examples are illustrative and use
+  `#| eval: false`.
+
+## Reflection
+
+The main algorithmic insight was that the graph contains enough metric
+information to recover the grid without labels. Two corner distances determine
+every coordinate, and the remaining ambiguity is exactly the square's symmetry
+group. The anchors then select one element of that group.
+
+The main workflow insight was that the Part 1 graph model was reusable in Part 2.
+Parsing, adjacency, and BFS did not need to change; Part 2 added geometry and
+orientation on top. Keeping those layers separate made both the tests and the
+explanation clearer.
+
+Measured runtime also showed that the simplest correct algorithm is not always
+the fastest, but it can still be the right choice when the input is small and the
+code is easier to verify.
+
+Official puzzle: https://adventofcode.com/2026/day/6

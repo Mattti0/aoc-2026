@@ -19,6 +19,8 @@ Each day page includes:
 - [Day 2: Repeating Waypoint Program](day02.qmd)
 - [Day 3: Counting Squares from Tree Corners](day03.qmd)
 - [Day 4: Repeating Barcode Instructions](day04.qmd)
+- [Day 5: Repeating Button Presses](day05.qmd)
+- [Day 6: Obscured Airfield](day06.qmd)
 
 ## Workflow
 

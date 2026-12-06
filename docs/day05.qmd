@@ -1,0 +1,204 @@
+# Day 5: Repeating Button Presses
+
+## Summary
+
+A display starts at `0`, and a set of unusual buttons transforms its value. Part 1
+asks for the sum of distinct values reachable in at most three presses. Part 2
+allows any number of presses but caps the display at four digits, which turns the
+search into a finite reachability problem over `0..9999`.
+
+## Approach
+
+### Button transitions
+
+Every button is a deterministic integer transformation:
+
+- append digits, replacing an initial `0` instead of producing leading zeros;
+- multiply or floor-divide by a number;
+- replace every occurrence of one digit string with another;
+- convert the value to its octal digits and read them as a decimal number;
+- remove the rightmost digit.
+
+One pure function, `apply_button(value, button)`, owns all of these rules. Parsing
+only produces validated button tokens, so the search never needs to know button
+syntax.
+
+### Part 1: exact-depth frontiers
+
+For Part 1, keep one set per press count:
+
+```{python}
+#| eval: false
+frontiers = [{0}]
+for _ in range(max_presses):
+    frontiers.append({
+        apply_button(value, button)
+        for value in frontiers[-1]
+        for button in buttons
+    })
+```
+
+The answer is the sum of the union of all four sets. Keeping exact depths rather
+than only a cumulative visited set is a small cost now, but it leaves room for a
+Part 2 that asks about a specific press count. It also makes the “at most three”
+boundary easy to test: a value that first appears at depth four must not appear in
+the Part 1 sum.
+
+### Part 2: a finite closure
+
+Part 2 removes the press-count limit but adds a four-digit display cap. Any press
+whose result would exceed `9999` does nothing. Since values are non-negative, the
+state space is now at most 10,000 values, so the search becomes a closure:
+
+```{python}
+#| eval: false
+def reachable_closure(buttons, start=0, max_value=9999):
+    visited = {start}
+    worklist = [start]
+
+    while worklist:
+        value = worklist.pop()
+        for button in buttons:
+            next_value = apply_button(value, button)
+            if next_value > max_value or next_value in visited:
+                continue
+            visited.add(next_value)
+            worklist.append(next_value)
+
+    return visited
+```
+
+An overflow press is a no-op, so the current value is already in `visited`; there
+is nothing new to enqueue. The same is true for self-loops such as multiplying by
+one. The worklist terminates when no new value appears.
+
+### Why the early analysis helped
+
+Before Part 2 was available, the Part 1 implementation was deliberately shaped
+around two seams: one transition function and exact-depth frontiers. That made
+Part 2 a small addition instead of a rewrite. The closure reuses the transition
+function and replaces the depth loop with a visited-set traversal.
+
+The early analysis could not predict the actual Part 2 rule, but it did identify
+the likely axes of change. The four-digit cap was the one rule that made the
+search finite; once it appeared, the implementation choice was straightforward.
+
+## Code walkthrough
+
+The shared transition function handles the arithmetic and normalization:
+
+```{python}
+#| eval: false
+def apply_button(value, button):
+    if button == "[oct]":
+        return int(format(value, "o"))
+    if button == "[bksp]":
+        return int(str(value)[:-1] or "0")
+
+    contents = button[1:-1]
+    if "->" in contents:
+        source, replacement = contents.split("->")
+        return int(str(value).replace(source, replacement) or "0")
+    if contents.startswith("*"):
+        return value * int(contents[1:])
+    if contents.startswith("/"):
+        divisor = int(contents[1:])
+        if divisor == 0:
+            raise ValueError("division by zero")
+        return value // divisor
+
+    return int(str(value) + contents) if value else int(contents)
+```
+
+The `int(...)` conversions normalize leading zeros. For example, replacing a
+leading `1` with `0` can produce a string such as `"005"`, which becomes the
+numeric value `5`.
+
+Part 1 sums the frontier union:
+
+```{python}
+#| eval: false
+def solve_part1(data):
+    buttons = parse_buttons(data)
+    return sum(set().union(*reachable_frontiers(buttons)))
+```
+
+Part 2 sums the closure:
+
+```{python}
+#| eval: false
+def solve_part2(data):
+    buttons = parse_buttons(data)
+    return sum(reachable_closure(buttons))
+```
+
+## Complexity
+
+Let `B` be the number of buttons.
+
+- Part 1: at most `B` new values per depth for three depths, so `O(B³)` time in
+  the worst case and `O(B³)` space for the frontiers.
+- Part 2: at most 10,000 states, each trying `B` buttons, so `O(10,000 × B)` time
+  and `O(10,000)` space.
+- The Part 2 personal input completed in about **0.07 seconds**.
+
+The cap is what makes the closure practical. Without it, multiplication and
+appending could grow values without bound.
+
+## Edge cases and tests
+
+- Multi-digit buttons such as append, multiply, divide, and replace.
+- Division by zero is rejected.
+- Leading-zero results are normalized through integer conversion.
+- Backspace handles multi-digit values, single digits, and zero.
+- Octal conversion can be applied repeatedly.
+- Exact-depth frontiers retain values that are revisited at a later depth.
+- Overflow is a no-op for append, multiplication, octal conversion, and
+  replacement.
+- Self-loops such as multiply-by-one and multiply-by-zero terminate.
+- Empty button lists reach only the starting value.
+- Duplicate buttons do not change the result.
+- Every Part 1 value is also present in the Part 2 closure.
+- The Part 2 example total is checked against the statement.
+
+One generated test expectation was initially wrong: replacing `1` with `0` in
+`105` gives `5`, and applying the same button to `5` leaves it unchanged.
+The test was corrected to expect `{105, 5}` and a separate case starting at `1`
+checks `{1, 0}`.
+
+## Context and setup learned
+
+- **Workflow:** the day used the same analyze → test → implement → validate loop.
+  Part 2 was analyzed before it unlocked, so only the closure and wrapper were new
+  after submission.
+- **OpenCode phases:** analysis used the fast planning model; test generation and
+  implementation used the coding model. The non-interactive agent shell did not
+  have `mise` on `PATH`, so the reliable test command was
+  `./.venv/bin/pytest day05 -q`. The human shell used `bash -ic` for Mise tasks.
+- **Timing:** the total workflow from Part 1 submission to Part 2 acceptance was
+  **2m 37s**. Python execution was negligible: about **0.07s** for the Part 2
+  solver and **0.39s** for the full test suite. Most time went to model inference
+  and agent turns, especially test generation and implementation. Only total
+  wall-clock time was recorded; per-phase timestamps would be needed for a precise
+  breakdown.
+- **Test review:** the implementation phase caught the incorrect replacement
+  expectation. Tests are an executable specification, but they still need review;
+  a failing test is not automatically a code bug.
+- **Privacy:** the personal input, puzzle text, session credentials, and final
+  answers stay out of the published site.
+- **Documentation:** this page is a Quarto document. Code examples use
+  `#| eval: false`, and the page is linked from the navbar, sidebar, and home page.
+
+## Reflection
+
+The main algorithmic insight was that the four-digit cap converts an unbounded
+press search into a 10,000-state graph. Once that was clear, a visited-set
+worklist was enough; no press-count dimension was needed.
+
+The main workflow insight was that designing Part 1 with Part 2 seams made the
+second phase cheap. Exact-depth frontiers and a single transition function were
+small additions that paid off immediately. The timing also showed where the real
+cost sits: not in Python execution, but in the agent turns that read, reason,
+edit, and verify.
+
+Official puzzle: https://adventofcode.com/2026/day/5
