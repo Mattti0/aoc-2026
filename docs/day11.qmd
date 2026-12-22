@@ -1,0 +1,101 @@
+# Day 11: Sprawling Warehouse
+
+## Summary
+
+A tiny assembly language has one accumulator and two instructions: add a
+constant to the accumulator, or replace it with a constant minus the accumulator.
+Either instruction can carry a strict `<` or `>` condition on the current
+accumulator. Part 1 runs a program with initial value `2026`. Part 2 asks how
+many integer initial values produce `2026` after the whole program.
+
+## Approach
+
+### Parsing and simulation
+
+Each non-blank line is parsed by one of two regular expressions into an
+`(operation, operand, condition)` tuple. `run_program` executes instructions top
+to bottom, skipping conditional instructions when the comparison is false.
+Equality is not less-than or greater-than, which is tested explicitly.
+
+### Part 2: backwards interval propagation
+
+Running forward symbolically splits the input line into affine pieces of slope
+`+1` or `-1`, and the number of pieces grows exponentially on the input. The
+solver therefore works backwards from the single target value `2026`.
+
+Each instruction is a piecewise map:
+
+- unconditional add/subtract: apply the inverse affine transform;
+- conditional: the skipped branch keeps inputs where the condition is false,
+  while the executed branch applies the inverse transform and keeps inputs where
+  the condition is true.
+
+Preimage sets are represented as sorted, merged inclusive integer intervals.
+Conditions cut intervals into rays at integer boundaries, and the two branches
+are unioned and merged after every instruction.
+
+```{python}
+#| eval: false
+def count_preimages(program, target):
+    intervals = [(target, target)]
+    for operation, value, condition in reversed(program):
+        if condition is None:
+            intervals = inverse_transform(intervals, operation, value)
+            continue
+        operator, threshold = condition
+        skipped = keep_condition(intervals, operator, threshold, False)
+        executed = keep_condition(
+            inverse_transform(intervals, operation, value),
+            operator, threshold, True,
+        )
+        intervals = merge_intervals(skipped + executed)
+    return sum(high - low + 1 for low, high in intervals)
+```
+
+## Code walkthrough
+
+`parse_instruction` validates the two instruction forms. `run_program` is the
+Part 1 simulator. For Part 2, `_inverse_transform` handles shifts and reflections,
+`_keep_condition` applies strict inequality boundaries, and `_merge_intervals`
+maintains a compact union of integer intervals. `count_preimages` is the complete
+backward solver.
+
+## Complexity
+
+For `L` instructions and `K` intervals, Part 1 is `O(L)` time and `O(1)` extra
+space. Part 2 is `O(L * K log K)` time due to sorting intervals during merging,
+and `O(K)` space. On the personal input, backward propagation ends with about
+84,000 intervals and runs in under half a second; forward propagation blew up
+before finishing.
+
+## Edge cases and tests
+
+The 19 tests cover:
+
+- both instruction forms, negative operands, and invalid syntax;
+- conditional `<` and `>` execution and equality boundaries;
+- starting value `2026`, blank lines, and unconditional transforms;
+- backward preimages for adds, conditional adds, reflections, and no-preimage
+  cases;
+- the example’s `40` preimages of `2026`.
+
+## Context and setup learned
+
+- **Workflow:** Part 1 was straightforward and accepted quickly. The first Part 2
+  prototype used forward piecewise intervals, which was killed after running out
+  of memory because the number of pieces exploded.
+- **Changing direction:** reversing the program turned “split all inputs forward”
+  into “pull one target backwards”. That kept the representation small enough.
+- **Interval merging:** merging adjacent intervals was essential; without it the
+  same integer region would be counted multiple times.
+- **Privacy:** no puzzle text, personal input, or answers are published.
+
+## Reflection
+
+The main algorithmic lesson was that a forward piecewise map can be enormous even
+when the inverse preimage of one target is compact. Choosing the direction of
+propagation mattered more than optimizing the forward implementation. The workflow
+lesson was to measure and abandon a failing representation early, then test the
+new one against the example count before integrating it.
+
+Official puzzle: https://adventofcode.com/2026/day/11

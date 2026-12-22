@@ -47,7 +47,7 @@ def find_middle_light(graph):
 
     eccentricities = {}
     for start in graph:
-        distances = bfs_distances(graph, start)
+        distances = distances_from(graph, start)
         if len(distances) != len(graph):
             raise ValueError("disconnected")
         eccentricities[start] = max(distances.values())
@@ -91,12 +91,12 @@ def build_grid(graph):
     side = isqrt(len(graph))
     corner = min(n for n, ns in graph.items() if len(ns) == 2)
 
-    from_corner = bfs_distances(graph, corner)
+    from_corner = distances_from(graph, corner)
     adjacent = min(
         n for n, distance in from_corner.items()
         if distance == side - 1 and len(graph[n]) == 2
     )
-    from_adjacent = bfs_distances(graph, adjacent)
+    from_adjacent = distances_from(graph, adjacent)
 
     layout = {}
     for node in graph:
@@ -104,9 +104,13 @@ def build_grid(graph):
         row = numerator // 2
         layout[node] = (row, from_corner[node] - row)
 
-    validate_is_grid(graph, layout, side)
+    validate_is_grid(graph, layout, side)  # illustrative helper
     return layout
 ```
+
+The edge-validation pass is shown as `validate_is_grid` for readability. The
+real implementation checks every edge directly against the reconstructed
+coordinates and rejects any mismatch.
 
 ### Part 2: orient with the anchors
 
@@ -117,6 +121,11 @@ that exactly one symmetry matches, and then applies it to the requested light.
 
 ```{python}
 #| eval: false
+def place(transform, offset, position):
+    x, y = apply_transform(transform, position)
+    return (x + offset[0], y + offset[1])
+
+
 def orient_grid(layout, anchors):
     matches = []
     for transform in GRID_TRANSFORMS:

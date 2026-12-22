@@ -22,6 +22,18 @@ website:
         text: Day 5
       - href: day06.qmd
         text: Day 6
+      - href: day07.qmd
+        text: Day 7
+      - href: day08.qmd
+        text: Day 8
+      - href: day09.qmd
+        text: Day 9
+      - href: day10.qmd
+        text: Day 10
+      - href: day11.qmd
+        text: Day 11
+      - href: day12.qmd
+        text: Day 12
   sidebar:
     - title: "Overview"
       contents:
@@ -34,6 +46,12 @@ website:
         - day04.qmd
         - day05.qmd
         - day06.qmd
+        - day07.qmd
+        - day08.qmd
+        - day09.qmd
+        - day10.qmd
+        - day11.qmd
+        - day12.qmd
 
 format:
   html:

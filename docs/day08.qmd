@@ -1,0 +1,103 @@
+# Day 8: Word Pass
+
+## Summary
+
+A seed string is extended in numbered steps. On step `N`, the `N` characters
+starting at position `N` (1-indexed) are copied in reverse to the end. The
+password is a substring at a given start position and length. Part 1 uses a small
+start position; Part 2 shifts the start by `10^14`, so the extended string cannot
+be materialized.
+
+## Approach
+
+### Materialized extension for small positions
+
+`extend_seed(seed, required_length)` performs the extension directly until the
+string is long enough. It is simple, easy to test, and used as the reference
+implementation in the tests.
+
+### Random access with `char_at`
+
+The extended string consists of the seed followed by blocks of lengths
+`1, 2, 3, ...`. The total length after `steps` steps is
+
+```text
+seed_length + steps * (steps + 1) / 2
+```
+
+so the required number of steps is found from a triangular-number formula.
+
+For a character beyond the seed, find the block containing that position using
+another triangular-number calculation. Block `b` is the reverse of positions
+`b - 1 .. 2b - 2` from the previous generation, so the position maps back to
+
+```text
+position' = 2 * b - 2 - offset_in_block
+```
+
+The mapped position is usually much smaller—roughly a square root—so only a few
+iterations are needed even for the `10^14` offset.
+
+```{python}
+#| eval: false
+def char_at(seed, steps, position):
+    check_bounds(seed, steps, position)
+    while position >= len(seed):
+        block = block_containing(position - len(seed))
+        offset = position - block_start(seed, block)
+        position = 2 * block - 2 - offset
+    return seed[position]
+```
+
+## Code walkthrough
+
+`parse_parameters` reads the seed, 1-indexed start, and length from labelled
+lines. `extract_password` computes the needed step count and joins `char_at` for
+each requested position. `solve_part2` is the same extraction with
+`start + 10^14`.
+
+The implementation keeps one pure random-access function and one pure extraction
+function, with file reading only in `main()`.
+
+## Complexity
+
+For Part 1, materializing up to `L` characters costs `O(L)` time and space.
+For Part 2, each character needs a handful of constant-time arithmetic steps
+because the mapped position shrinks from `p` to `O(sqrt(p))`; extracting `k`
+characters costs `O(k log log p)` time and `O(1)` extra space. The `10^14` offset
+therefore does not affect memory usage.
+
+## Edge cases and tests
+
+The 24 tests cover:
+
+- parameter parsing with whitespace and blank lines;
+- step-by-step extension against hand-checked prefixes;
+- `char_at` matching every position of a materialized extension;
+- seed-only generation and bounds rejection;
+- 1-indexed starts, zero start, and zero length;
+- reading entirely inside the seed;
+- efficient extraction matching the naive extension for many start/length pairs;
+- Part 2 applying the offset and matching a large materialized case.
+
+## Context and setup learned
+
+- **Workflow:** the existing tests compared `char_at` against `extend_seed` for
+  every position of a materialized generation. That oracle made the recursive
+  mapping much easier to verify.
+- **Formula discipline:** both step selection and block selection use triangular
+  numbers with correction loops, avoiding off-by-one mistakes at boundaries.
+- **Test design:** the large-offset test used a smaller materialized example plus
+  a direct offset test, keeping the suite fast while still exercising the Part 2
+  path.
+- **Privacy:** puzzle text, personal input, and answers are not published.
+
+## Reflection
+
+The central idea was to treat the extension as an addressable sequence of
+reversed blocks rather than a growing string. Once the inverse position map was
+written down, the `10^14` offset became a constant-size arithmetic problem. The
+main workflow lesson was how valuable a slow reference implementation is as a
+test oracle for a fast random-access algorithm.
+
+Official puzzle: https://adventofcode.com/2026/day/8

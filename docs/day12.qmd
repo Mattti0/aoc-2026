@@ -1,0 +1,104 @@
+# Day 12: Unfathomable Workshop
+
+## Summary
+
+The input defines several room types. Each room has a recursive diagram of room
+names and a mundane diagram of walls and floor with one opening at the center of
+each side. Starting from room `T`, the workshop is recursively expanded eight
+times and then every room is deployed in mundane mode. Part 1 asks for the
+shortest path from the left edge to the right edge of this enormous grid. Part 2
+is the final story-only delivery step and requires no additional computation.
+
+## Approach
+
+### Base room matrices
+
+For each mundane room, run BFS from its four center openings and store a `4 × 4`
+matrix of distances between left, right, top, and bottom. Unreachable pairs use a
+large sentinel `INF`.
+
+### Recursive composition
+
+A recursive deployment is a grid of subrooms. Build a weighted graph with four
+side nodes per subroom. Inside each subroom, add edges according to its current
+distance matrix. Across adjacent subrooms, connect matching sides with cost `1`.
+Then run Dijkstra from each of the four outer sides of the composite block to get
+the new `4 × 4` matrix.
+
+The composition is exact here because only center portals can connect to other
+sides; every other outer portal is a dead end. This property was checked at all
+nine levels of the personal input. Starting from mundane matrices, one
+composition builds the initial recursive deployment of `T`, and eight more build
+the requested expansions.
+
+```{python}
+#| eval: false
+def compose_matrix(matrices, recursive):
+    graph, outer_sides = build_composite_graph(matrices, recursive)
+    result = [[INF] * 4 for _ in range(4)]
+    for source in range(4):
+        distances = multi_source_dijkstra(graph, outer_sides[source])
+        for target in range(4):
+            result[source][target] = min(
+                distances[node] for node in outer_sides[target]
+            )
+    return result
+```
+
+## Code walkthrough
+
+`parse_rooms` extracts the recursive and mundane diagrams for each room name.
+`base_distances` validates the odd square room and computes opening distances.
+`_build_composite_graph` creates the subroom graph; `compose_matrix` runs
+Dijkstra. `_expanded_matrices` repeats composition for all room types, and
+`solve_part1` reads the left-to-right entry of `T`. `solve_part2` returns `0` for
+the final delivery step.
+
+## Complexity
+
+Let `R` be the number of room types, `S` the side length of a room diagram, and
+`L` the number of composition levels (nine for the requested expansion count).
+Each composition has `4S²` nodes and `O(S²)` edges, and runs four Dijkstras:
+`O(R * L * S² log S)` time and `O(S²)` working memory per room. The solver never
+constructs the exponentially large final grid.
+
+## Edge cases and tests
+
+The 11 tests cover:
+
+- parsing room definitions and rejecting inputs with no rooms;
+- a cross-shaped room connecting every side;
+- isolated openings and unreachable side pairs;
+- rejecting a missing center opening;
+- a row of connected rooms and a blocked outer row;
+- the full example answer `19472200`;
+- the Part 2 delivery result `0`.
+
+During development, the exact answer was also cross-checked against a direct BFS
+on the 6,859 × 6,859 grid for the first expansion, and the center-portal property
+was verified for every room type at every level.
+
+## Context and setup learned
+
+- **Workflow:** the first implementation used the obvious recursive side
+  matrices, but a side collapse can undercount if portals do not align. Before
+  trusting it, the portal-level distances of depth-1 blocks were inspected.
+- **Invariant checking:** every room at every level had only its four center
+  portals connecting to other sides, so the `4 × 4` composition was exact rather
+  than merely a heuristic.
+- **Independent verification:** a small C BFS on the first expanded map matched
+  the composed result, providing an independent check on the graph model.
+- **Part 2:** after Part 1 was accepted, the final step contained only story text
+  and a delivery form with no further path question; the solver returns `0`.
+- **Privacy:** no puzzle text, personal input, or answers are included on this
+  page.
+
+## Reflection
+
+The main insight was to summarize a fractal block by distances between its four
+center portals instead of enumerating its boundary. The critical review step was
+asking whether collapsing all portals on a side was valid; checking the invariant
+and running an exact BFS at the next level turned an assumption into evidence.
+The workflow lesson was to test the model before accepting a fast answer.
+
+Official puzzle: https://adventofcode.com/2026/day/12

@@ -1,0 +1,100 @@
+# Day 9: Peaceful Parlor
+
+## Summary
+
+A grid contains walls, fixed two-way trace tiles, and damaged tiles marked `.`
+that may take any of six two-direction shapes. Adjacent non-wall cells must agree
+on whether the shared edge is connected. Part 1 asks for the print time of the
+shapes that are forced by consistency. Part 2 requires completing the grid into
+one single closed loop.
+
+## Approach
+
+### Domains and arc consistency
+
+Each damaged tile starts with all six shapes: straight and four corner turns.
+Fixed tiles have a singleton domain. A direction pointing outside the grid or
+into a wall is removed from every domain. Arc consistency then removes any shape
+that cannot agree with any remaining shape of a neighbour: both cells must either
+include the shared edge or exclude it. This is a small finite-domain CSP.
+
+Part 1 renders singleton domains and leaves ambiguous tiles as `.`. The weighted
+print time is `base(char) * (1 + row + 1000 * col)`.
+
+### Part 2: closing one loop
+
+Part 2 adds a global constraint: the traces must form exactly one closed loop.
+Two observations make this tractable:
+
+1. If a forced edge joins two cells already in the same forced component, that
+   component is either the whole loop or a smaller closed loop. A smaller loop is
+   impossible to join later, so it is rejected.
+2. If an undecided edge would close a smaller component, that edge can be removed
+   from both endpoint domains immediately.
+
+The solver alternates arc consistency with union-find loop detection until no
+more edges can be removed. It then requires every domain to be a singleton and
+validates that the final grid is a single connected loop with matching edges.
+
+```{python}
+#| eval: false
+while True:
+    arc_consistency(cells, domains)
+    forced, undecided = classify_edges(cells, domains)
+    components = union_forced_edges(cells, forced)
+    reject_smaller_closed_loops(components, forced)
+    changed = exclude_edges_that_would_close_smaller_loops(
+        domains, undecided, components
+    )
+    if not changed:
+        break
+```
+
+## Code walkthrough
+
+`_build_domains` validates the grid and initializes shape domains.
+`_arc_consistency` runs a queue of neighbouring cells. `deduce_grid` solves Part
+1. `complete_loop` drives Part 2, `_exclude_edge` updates both endpoints, and
+`_validate_single_loop` checks the final result. `print_time` is shared by both
+parts.
+
+## Complexity
+
+Let `N` be the number of non-wall cells and `E` their adjacencies. Each domain
+has at most six shapes, so one arc-consistency pass is `O(E)` with a small
+constant. Part 2 removes at least one shape or edge whenever it repeats, so the
+outer loop runs at most `O(N + E)` times in the worst case, with union-find near
+linear per pass. The input grids are small and complete quickly.
+
+## Edge cases and tests
+
+The 25 tests cover:
+
+- the example grids, including their deduced and completed forms;
+- ambiguous damaged tiles remaining ambiguous in Part 1;
+- print-time weighting and obstruction handling;
+- ragged grids, unknown tiles, lone damaged tiles, and inconsistent fixed traces;
+- a single small `2 × 2` loop;
+- rejecting two separate closed loops;
+- validator rejection of incomplete or dangling traces.
+
+## Context and setup learned
+
+- **Workflow:** Part 1 was implemented and accepted with arc consistency alone.
+  Part 2 reused the entire domain model and added only the global loop rule.
+- **Global constraints:** local consistency was not enough for Part 2. The
+  union-find check turned the global “one loop” condition into a local edge
+  exclusion rule.
+- **Validation:** the final grid is checked independently of the search, which
+  catches bugs in the propagation rules.
+- **Privacy:** no puzzle text, personal input, or answers are included on this
+  page.
+
+## Reflection
+
+The main insight was that a smaller closed loop is a permanent dead end: once a
+component is closed before covering the whole board, no future choice can attach
+it to anything else. Excluding the edge that closes such a loop made the solver
+deterministic on the input while keeping the reasoning simple.
+
+Official puzzle: https://adventofcode.com/2026/day/9

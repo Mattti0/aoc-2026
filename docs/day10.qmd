@@ -1,0 +1,103 @@
+# Day 10: Icy Expanse
+
+## Summary
+
+Each region is a grid containing walls, robots (`@`), and shelters (`S`). Part 1
+moves one robot at a time; the region cost is the minimum total number of steps
+to assign every robot to a distinct shelter. Part 2 switches to broadcast mode:
+every robot attempts the same direction on each instruction, blocked robots stay
+put, and the final robot positions must be distinct shelters. Each part asks for
+the product of the region minima.
+
+## Approach
+
+### Part 1: BFS plus subset DP
+
+For each robot, a breadth-first search gives its shortest distance to every
+shelter. The assignment problem is then solved with subset DP: `best[mask]` is
+the cheapest way to place the first `popcount(mask)` robots into the shelters in
+`mask`. Regions are small, so `O(2^R * R)` is comfortable.
+
+### Part 2: component decomposition and A*
+
+First split the region into connected non-wall components. In the puzzle input,
+every component contains exactly one robot and one shelter, so the components are
+independent automata that receive the same instruction sequence. A state is the
+tuple of component-local positions, packed into one integer.
+
+A* searches over broadcast instructions. The heuristic is the maximum, across
+components, of the shortest-path distance from the current position to that
+component’s shelter. Each instruction can reduce any component’s distance by at
+most one, so this heuristic is admissible and consistent.
+
+```{python}
+#| eval: false
+def heuristic(state):
+    return max(
+        distance[component][position(state, component)]
+        for component in components
+    )
+
+def apply(state, direction):
+    new_state = state
+    for component in components:
+        next_position = transition[component][direction][position(state, component)]
+        update packed digit
+    return new_state, heuristic(new_state)
+```
+
+## Code walkthrough
+
+`parse_regions` splits input on blank lines. `bfs_distances` serves Part 1.
+`region_minimum` builds the cost matrix and runs subset DP. For Part 2,
+`_connected_components` and `_broadcast_component` precompute each component’s
+transition and shelter-distance tables. `broadcast_minimum` runs A*, and the two
+`solve_part*` wrappers multiply region minima.
+
+## Complexity
+
+For a region with `R` robots and `A` non-wall cells:
+
+- Part 1 costs `O(R * A)` for BFS plus `O(R² * 2^R)` for subset DP.
+- Part 2 has at most `∏ size_i` joint states, where `size_i` is the number of
+  cells in component `i`. Each expansion tries four directions over `C`
+  components. A* usually explores far fewer states than the full product because
+  of the distance heuristic.
+
+On the personal input, plain forward BFS exceeded five million states on the
+largest region. A* with the max-distance heuristic solved that region in about
+`0.8s` and roughly `126k` visited states.
+
+## Edge cases and tests
+
+The 25 tests cover:
+
+- blank-line region splitting and whitespace handling;
+- BFS with walls, passable robots/shelters, and ragged grids;
+- single and multiple robots with distinct-shelter assignments;
+- empty regions, mismatched robot/shelter counts, and unreachable shelters;
+- broadcast corridors, shared instruction sequences across separate components,
+  components with no robots, and rejecting multiple robots in one component;
+- example region minima `[28, 36, 48]` for Part 1 and `[21, 16, 34]` for Part 2.
+
+## Context and setup learned
+
+- **Workflow:** Part 1 was submitted and accepted before Part 2. Part 2 was
+  analyzed as a joint-state search after the broadcast semantics were confirmed
+  on all three examples.
+- **Algorithm choice:** forward BFS was enough for smaller regions but not for
+  the 12-robot region. Adding a lower-bound heuristic and packing states into
+  integers made A* practical without changing the model.
+- **Decomposition:** noticing that the input regions split into one-robot
+  components turned a multi-robot search into a shortest common word problem over
+  independent automata.
+- **Privacy:** puzzle text, personal input, and answers are not published.
+
+## Reflection
+
+The key insight was to model Part 2 as a product automaton and then find a good
+admissible heuristic for it. The component decomposition made the state compact;
+A* made the search fast enough. The workflow lesson was to prototype the obvious
+BFS, measure where it failed, and then improve the search rather than guessing.
+
+Official puzzle: https://adventofcode.com/2026/day/10

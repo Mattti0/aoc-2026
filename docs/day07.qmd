@@ -1,0 +1,108 @@
+# Day 7: Lava Flows
+
+## Summary
+
+The input is a collection of location definitions. A name can be given as an
+absolute point, as an offset from another name, or as the midpoint of two other
+names. Part 1 asks for the coordinates of `SHOVEL`; Part 2 asks for the
+coordinates of another named point, `X`, which may require solving a system of
+constraints rather than simple propagation.
+
+## Approach
+
+### Parsing repeated names
+
+Definitions are kept as a list of typed constraints instead of a dictionary keyed
+by name. Repeated names are legal, so collapsing them during parsing would lose
+information or hide contradictions. A malformed line is rejected immediately.
+
+### Part 1: constraint propagation
+
+Only the connected component containing the requested target matters. Unrelated
+dangling or contradictory definitions are ignored. Within that component, the
+solver starts from every absolute definition and repeatedly applies the three
+rules in both directions:
+
+- offset: `name = base + (dx, dy)`;
+- midpoint: `2 * name = first + second`;
+- absolute: fixed coordinates.
+
+Midpoints must have an integral result. Once propagation stops, every constraint
+whose names are all known is checked again, so conflicting definitions cannot
+silently produce an answer.
+
+### Part 2: exact sparse elimination
+
+Propagation alone is incomplete for midpoint cycles: two midpoint equations can
+imply an equality without fixing a numeric coordinate. Part 2 converts offsets
+into union-find relations with integer offsets, then builds sparse equations for
+absolute points and midpoints. Gaussian elimination runs with `Fraction`, keeping
+all arithmetic exact. The target must end up as a single-variable pivot with an
+integer value; underdetermined or inconsistent systems raise `ValueError`.
+
+```{python}
+#| eval: false
+def solve_axis(component, axis, target):
+    parent, offset = build_offset_components(component, axis)
+    equations = build_equations(component, parent, offset)
+    target_root, target_offset = find(target)
+    value = solve_sparse_exact(equations, target_root) + target_offset
+    if value.denominator != 1:
+        raise ValueError("non-integer coordinate")
+    return int(value)
+```
+
+## Code walkthrough
+
+`parse_constraints` produces `Absolute`, `Offset`, and `Midpoint` dataclasses.
+`_component` performs a breadth-first traversal over names and constraints.
+`resolve_locations` drives propagation for Part 1, while `solve_part2` calls
+`_solve_axis` once for `x` and once for `y`.
+
+The two parts share the same parser and component selection. Only the solving
+strategy changes: fast local propagation for Part 1, exact linear algebra when
+cycles make propagation insufficient.
+
+## Complexity
+
+For `N` definitions in the relevant component, building the component costs
+`O(N)`. Repeated propagation passes are `O(N²)` in the worst case and much faster
+on typical chains. Sparse rational elimination is `O(N³)` in the worst case, but
+the rows stay sparse and the input component is small. All arithmetic uses exact
+rationals, so there is no floating-point tolerance to tune.
+
+## Edge cases and tests
+
+The 31 tests cover:
+
+- absolute, offset, and midpoint definitions;
+- negative and plus-signed coordinates;
+- malformed lines and blank lines;
+- backwards propagation from a target to a missing base or midpoint endpoint;
+- non-integral midpoints and conflicting repeated definitions;
+- decoy components that are dangling or contradictory;
+- long chains handled iteratively rather than recursively;
+- midpoint cycles that imply equality without directly fixing a value;
+- underdetermined, inconsistent, and missing-target systems in Part 2.
+
+## Context and setup learned
+
+- **Workflow:** the repeated-name discovery in the personal input changed the
+  model from “one definition per name” to “constraint network”. Keeping parsing
+  lossless made that change safe.
+- **Tests first:** synthetic cases covered propagation, conflicts, decoys, and
+  cycles before the solver was trusted. The Part 2 tests specifically included a
+  cycle that simple propagation cannot resolve.
+- **Exact arithmetic:** `Fraction` is slower than floats but removes a whole class
+  of bugs when coordinates are derived by subtraction and midpoint equations.
+- **Privacy:** puzzle text, personal input, and answers stay out of the published
+  site; code examples are illustrative and marked `#| eval: false`.
+
+## Reflection
+
+The main insight was separating propagation from linear solving. Propagation is a
+cheap partial solver; exact elimination is the complete fallback for cycles. The
+main workflow insight was that input anomalies should refine the data model rather
+than be special-cased in the parser.
+
+Official puzzle: https://adventofcode.com/2026/day/7
